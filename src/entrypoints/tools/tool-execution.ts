@@ -1,15 +1,5 @@
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js'
-import {
-  AuthenticationError,
-  BillingError,
-  CaptchaError,
-  createLogger,
-  EntityNotFoundError,
-  RateLimitError,
-  ValidationError,
-  type BurstLimiter,
-  type UserId,
-} from '@typist/core'
+import { appErrors, createLogger, type BurstLimiter, type UserId } from '@typist/core'
 
 import { type ToolName } from './tool-policy'
 import { toolError } from './tool-result'
@@ -21,27 +11,11 @@ interface ToolExecutionContext {
   userId: UserId
 }
 
-interface ExpectedToolError {
-  message: string
-}
-
-function expectedToolError(error: unknown): ExpectedToolError | null {
-  if (error instanceof ValidationError || error instanceof CaptchaError) {
-    return { message: error.message }
-  }
-  if (error instanceof AuthenticationError) {
-    return { message: error.message }
-  }
-  if (error instanceof EntityNotFoundError) {
-    return { message: error.message }
-  }
-  if (error instanceof BillingError) {
-    return { message: error.message }
-  }
-  if (error instanceof RateLimitError) {
-    return { message: error.message }
-  }
-  return null
+/** A public client error, local or from the gateway over RPC, keeps its message; a 5xx stays generic. */
+function expectedToolMessage(error: unknown): string | null {
+  const resolved = appErrors.resolve(error)
+  if (resolved === null || resolved.status >= 500) return null
+  return resolved.payload.message
 }
 
 export async function executeTool(
@@ -58,9 +32,9 @@ export async function executeTool(
 
     return await execute()
   } catch (error) {
-    const expected = expectedToolError(error)
-    if (!expected)
-      logger.error('mcp_tool_failed', { error, userId: context.userId, details: { tool } })
-    return toolError(expected?.message ?? 'Something went wrong')
+    const expected = expectedToolMessage(error)
+    if (expected !== null) return toolError(expected)
+    logger.error('mcp_tool_failed', { error, userId: context.userId, details: { tool } })
+    return toolError('Something went wrong')
   }
 }

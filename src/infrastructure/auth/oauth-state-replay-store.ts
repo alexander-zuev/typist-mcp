@@ -1,4 +1,4 @@
-import type { KVClient } from '@typist/core'
+import type { KVClient } from 'better-ship/cloudflare/kv-client'
 
 import { OAUTH_STATE_TTL_SECONDS } from './signed-state'
 

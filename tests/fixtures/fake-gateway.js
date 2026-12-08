@@ -4,28 +4,27 @@ import { WorkerEntrypoint } from 'cloudflare:workers'
  * Test stand-in for the main worker's side of the frozen contract
  * (`McpGatewayContract`). Behavior is keyed off inputs so tests stay declarative:
  * - cookie `typist_session=<userId>` resolves a session; `typist_anon=1` marks it anonymous
- * - transcript id ending in `404` returns a NOT_FOUND error envelope
- * - userId containing `gatewaydown` returns a safe infrastructure error envelope
+ * - transcript id ending in `404` throws a tagged EntityNotFoundError
+ * - userId containing `gatewaydown` throws an untagged infrastructure failure
  */
 
 const NOT_FOUND_ID = '00000000-0000-4000-8000-000000000404'
-const ok = (value) => ({ status: 'ok', value })
-const unavailable = () => ({
-  status: 'error',
-  error: {
-    code: 'INFRASTRUCTURE_ERROR',
-    message: 'Something went wrong',
-    retryable: true,
-  },
-})
-const notFound = () => ({
-  status: 'error',
-  error: {
-    code: 'NOT_FOUND',
-    message: 'Transcript not found',
-    retryable: false,
-  },
-})
+
+// Workers RPC keeps own properties such as `_tag` on a thrown error
+class TaggedError extends Error {
+  constructor(tag, message) {
+    super(message)
+    this._tag = tag
+    this.classification = 'terminal'
+  }
+}
+
+const unavailable = () => {
+  throw new Error('D1 unavailable')
+}
+const notFound = () => {
+  throw new TaggedError('EntityNotFoundError', 'Transcript not found')
+}
 
 const ITEMS = (userId) => [
   {
@@ -60,22 +59,22 @@ const META = {
 export class McpGateway extends WorkerEntrypoint {
   async getSession(cookieHeader) {
     const match = /typist_session=([^;\s]+)/.exec(cookieHeader)
-    if (!match) return ok(null)
-    return ok({ userId: match[1], isAnonymous: /typist_anon=1/.test(cookieHeader) })
+    if (!match) return null
+    return { userId: match[1], isAnonymous: /typist_anon=1/.test(cookieHeader) }
   }
 
   async searchTranscripts(userId, input) {
-    if (userId.includes('gatewaydown')) return unavailable()
-    return ok({
+    if (userId.includes('gatewaydown')) unavailable()
+    return {
       items: ITEMS(`${userId} query=${input.query ?? 'none'}`),
       nextCursor: input.cursor ? undefined : 'cursor-page-2',
-    })
+    }
   }
 
   async readTranscript(userId, input) {
-    if (userId.includes('gatewaydown')) return unavailable()
-    if (input.id === NOT_FOUND_ID) return ok({ kind: 'not_found', id: input.id })
-    return ok({
+    if (userId.includes('gatewaydown')) unavailable()
+    if (input.id === NOT_FOUND_ID) return { kind: 'not_found', id: input.id }
+    return {
       kind: 'found',
       id: input.id,
       ...META,
@@ -89,17 +88,17 @@ export class McpGateway extends WorkerEntrypoint {
       ...(input.includeSegments
         ? { segments: [{ id: 0, start: 0, end: 1.5, text: 'chunk for', speakerId: 'A' }] }
         : {}),
-    })
+    }
   }
 
   async downloadTranscript(userId, input) {
-    if (userId.includes('gatewaydown')) return unavailable()
-    if (input.id === NOT_FOUND_ID) return notFound()
-    return ok({
+    if (userId.includes('gatewaydown')) unavailable()
+    if (input.id === NOT_FOUND_ID) notFound()
+    return {
       downloadUrl: 'https://r2.test/export.txt?sig=abc',
       expiresAt: '2026-07-24T20:00:00.000Z',
       format: input.format,
-    })
+    }
   }
 }
 
