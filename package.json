@@ -28,6 +28,7 @@
     "@sentry/cloudflare": "catalog:",
     "@typist/core": "workspace:*",
     "agents": "catalog:",
+    "better-ship": "catalog:",
     "posthog-node": "catalog:",
     "zod": "catalog:"
   },

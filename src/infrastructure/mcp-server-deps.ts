@@ -1,14 +1,13 @@
 import {
-  KVClient,
   WorkersBurstLimiter,
   type BurstLimiter,
   type McpGatewayContract,
   type PostHogAnalyticsService,
 } from '@typist/core'
+import { KVClient } from 'better-ship/cloudflare/kv-client'
 
 import { createAnalyticsService } from './analytics/create-analytics-service'
 import { OAuthStateReplayStore } from './auth/oauth-state-replay-store'
-import { McpGatewayClient } from './clients/mcp-gateway-client'
 
 export interface McpServerExecutionContext {
   waitUntil(promise: Promise<unknown>): void
@@ -21,7 +20,7 @@ export interface McpServerDeps {
     oauthStateReplay: OAuthStateReplayStore
   }
   clients: {
-    gateway: McpGatewayClient
+    gateway: McpGatewayContract
   }
   services: {
     analytics: PostHogAnalyticsService
@@ -44,7 +43,7 @@ export function createMcpServerDeps(
       oauthStateReplay: new OAuthStateReplayStore(oauthKv),
     },
     clients: {
-      gateway: new McpGatewayClient(gateway),
+      gateway,
     },
     services: {
       analytics: createAnalyticsService(env, executionCtx),

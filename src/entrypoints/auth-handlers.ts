@@ -1,12 +1,7 @@
 import type { OAuthHelpers } from '@cloudflare/workers-oauth-provider'
 import * as Sentry from '@sentry/cloudflare'
-import {
-  createLogger,
-  InternalServerError,
-  mcpConsentAllowed,
-  mcpConsentDenied,
-  mcpConsentFailed,
-} from '@typist/core'
+import { createLogger, mcpConsentAllowed, mcpConsentDenied, mcpConsentFailed } from '@typist/core'
+import { MissingConfigurationError } from 'better-ship/core'
 
 import { fingerprintOAuthState } from '../infrastructure/auth/oauth-state-replay-store'
 import { signOAuthState, verifyOAuthState } from '../infrastructure/auth/signed-state'
@@ -41,7 +36,7 @@ function hasOAuthProviderHelpers(env: McpEnv): env is OAuthHandlerEnv {
 export const authFlowHandler: ExportedHandler<McpEnv> = {
   async fetch(request, env, ctx): Promise<Response> {
     if (!hasOAuthProviderHelpers(env)) {
-      throw new InternalServerError('OAuth provider helpers unavailable', false)
+      throw new MissingConfigurationError('OAUTH_PROVIDER')
     }
 
     const deps = createMcpServerDeps(env, ctx)

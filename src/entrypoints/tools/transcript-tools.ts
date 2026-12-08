@@ -6,10 +6,10 @@ import {
   readTranscriptInputSchema,
   searchTranscriptsInputSchema,
   transcriptsPageSchema,
+  type McpGatewayContract,
   type UserId,
 } from '@typist/core'
 
-import type { McpGatewayClient } from '../../infrastructure/clients/mcp-gateway-client'
 import type { McpServerDeps } from '../../infrastructure/mcp-server-deps'
 import {
   renderDownloadResult,
@@ -21,7 +21,7 @@ import { toolSuccess, toolText } from './tool-result'
 
 interface TranscriptToolContext {
   server: McpServer
-  gateway: McpGatewayClient
+  gateway: McpGatewayContract
   burst: McpServerDeps['burst']
   userId: UserId
 }

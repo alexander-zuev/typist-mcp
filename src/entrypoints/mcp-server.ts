@@ -1,7 +1,8 @@
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import * as Sentry from '@sentry/cloudflare'
-import { AuthenticationError, type McpClientIdentity, type UserId } from '@typist/core'
+import { type McpClientIdentity, type UserId } from '@typist/core'
 import { McpAgent } from 'agents/mcp'
+import { AuthenticationError } from 'better-ship/core'
 
 import packageJson from '../../package.json' with { type: 'json' }
 import { instrumentMcpAnalytics } from '../infrastructure/analytics/mcp-analytics'
@@ -44,7 +45,7 @@ class TypistMcpAgent extends McpAgent<McpEnv, unknown, McpTokenProps> {
     // Props are decrypted from the bearer token; absence means the token was
     // minted without completeAuthorization — never legitimate.
     const userId = this.props?.userId
-    if (!userId) throw new AuthenticationError('Missing userId in OAuth token')
+    if (!userId) throw new AuthenticationError()
     return userId
   }
 }
